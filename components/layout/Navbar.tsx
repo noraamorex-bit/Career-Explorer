@@ -8,6 +8,7 @@ import { SearchModal } from "@/components/search/SearchModal";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
+  { href: "/aptitude", label: "Aptitude Test" },
   { href: "/explore", label: "Universe" },
   { href: "/careers", label: "Careers" },
   { href: "/compare", label: "Compare" },

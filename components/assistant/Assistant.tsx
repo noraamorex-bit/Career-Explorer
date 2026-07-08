@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { recommendCareers, type Recommendation } from "@/lib/search";
+import { recommendCareers, extractInterests, type Recommendation } from "@/lib/search";
 import { getField } from "@/lib/fields";
 import { salaryRange } from "@/lib/utils";
 
@@ -15,12 +15,14 @@ interface Message {
 }
 
 const PROMPTS = [
+  "I love commerce and want to earn well.",
+  "I'm good with numbers and business.",
   "I love maths but dislike biology.",
-  "I want to work in space.",
-  "I enjoy solving problems.",
-  "I want a high-paying creative career.",
+  "I want a stable government job.",
   "I like helping people and psychology.",
   "I'm into coding and AI.",
+  "I want to work in space.",
+  "I enjoy design and storytelling.",
 ];
 
 let idc = 1;
@@ -30,7 +32,7 @@ export function Assistant() {
     {
       id: 0,
       role: "assistant",
-      text: "Hi! I'm your Career Guide. Tell me what you enjoy — subjects, activities, dreams — and I'll suggest careers that fit you and explain why. Try one of the prompts below, or just type freely.",
+      text: "Hi! I'm your Career Guide 🧭 Tell me what you enjoy — subjects, activities, dreams, or the kind of life you want — and I'll suggest careers that fit you and explain why. From commerce and finance to science and the arts, I've got you covered. Try a prompt below, or just type freely.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -51,11 +53,13 @@ export function Assistant() {
 
     setTimeout(() => {
       const recs = recommendCareers(text, 4);
-      const intro = buildIntro(recs);
+      const intro = buildIntro(text, recs);
       setMessages((m) => [...m, { id: idc++, role: "assistant", text: intro, recs }]);
       setThinking(false);
-    }, 700);
+    }, 650);
   };
+
+  const conversationStarted = messages.length > 1;
 
   return (
     <div className="glass mt-8 flex h-[70vh] min-h-[520px] flex-col overflow-hidden rounded-3xl">
@@ -88,7 +92,7 @@ export function Assistant() {
       </div>
 
       {/* Prompt chips */}
-      {messages.length <= 1 && (
+      {!conversationStarted && (
         <div className="flex flex-wrap gap-2 px-4 pb-3 sm:px-6">
           {PROMPTS.map((p) => (
             <button
@@ -99,6 +103,27 @@ export function Assistant() {
               {p}
             </button>
           ))}
+        </div>
+      )}
+      {conversationStarted && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-6">
+          {["Show high-paying options", "I prefer commerce", "Something more stable", "Something creative"].map(
+            (p) => (
+              <button
+                key={p}
+                onClick={() => send(p)}
+                className="chip text-left transition hover:border-white/30 hover:text-ink"
+              >
+                {p}
+              </button>
+            ),
+          )}
+          <Link
+            href="/aptitude"
+            className="chip text-left text-accent-cyan transition hover:border-white/30"
+          >
+            🎯 Take the full aptitude test →
+          </Link>
         </div>
       )}
 
@@ -131,11 +156,22 @@ export function Assistant() {
   );
 }
 
-function buildIntro(recs: Recommendation[]): string {
+function humanList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function buildIntro(message: string, recs: Recommendation[]): string {
   if (recs.length === 0) return "Here are some paths worth exploring:";
   if (recs[0].score === 0)
-    return "I couldn't pin down a specific interest, but here are some popular, future-proof careers to explore:";
-  return "Based on what you told me, here are careers that could be a great fit:";
+    return "I couldn't pin down a specific interest just yet, but here are some popular, future-proof careers to explore. Tell me a subject or activity you love and I'll get more precise:";
+
+  const { likes } = extractInterests(message);
+  const named = Array.from(likes).slice(0, 3);
+  if (named.length) {
+    return `Great — I can tell you're drawn to ${humanList(named)}. Here are ${recs.length} careers that fit, with why each one could be right for you:`;
+  }
+  return "Based on what you told me, here are careers that could be a great fit — with a quick reason for each:";
 }
 
 function MessageBubble({ message }: { message: Message }) {
@@ -175,17 +211,25 @@ function MessageBubble({ message }: { message: Message }) {
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
                         style={{ background: `${field.accent}22` }}
                       >
                         {field.icon}
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink">{r.career.title}</p>
                         <p className="truncate text-xs text-ink-faint">
                           {salaryRange(r.career.salary.mid.min, r.career.salary.mid.max)} · {field.name}
                         </p>
                       </div>
+                      {r.match > 0 && (
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
+                          style={{ background: `${field.accent}1f`, color: field.accent }}
+                        >
+                          {r.match}%
+                        </span>
+                      )}
                     </div>
                     {r.reasons.length > 0 && (
                       <p className="mt-3 text-xs leading-relaxed text-ink-soft">
