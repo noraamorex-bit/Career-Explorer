@@ -8,6 +8,14 @@ smooth and genuinely enjoyable to browse.
 
 ## ✨ Features
 
+- **Career Aptitude Test** — a detailed, 15-question test that measures six work-style traits (a
+  student-friendly take on RIASEC), recommends your ideal stream (PCM / PCB / Commerce / Humanities)
+  and scores **every career in the library** against you — with a match %, reasons and a strengths
+  chart. Runs entirely on-device: private, instant, no sign-up.
+- **40+ detailed careers** — a broad library centred on the **Commerce** stream (Chartered
+  Accountant, Company Secretary, CMA, Actuary, Financial Analyst, Banking, Business Analyst,
+  Marketing, Economist, HR, Supply Chain, Stockbroker, Hospitality…) alongside Science, Technology,
+  Creative and more.
 - **Career Universe** — an interactive, living map of 17 interconnected career fields. Zoom, pan,
   and tap a field to reveal the careers orbiting it.
 - **Rich career pages** — overview, day-to-day, skills, subjects, recommended stream, an animated
@@ -20,7 +28,10 @@ smooth and genuinely enjoyable to browse.
 - **Compare careers** — put up to four careers head-to-head across salary, demand, difficulty,
   work–life balance and years of study, with elegant charts.
 - **AI Career Assistant** — describe what you enjoy in plain language and get personalised
-  recommendations with clear reasons. Runs entirely on-device — private and instant.
+  recommendations with a match % and clear reasons. Understands interests, streams, pay, stability
+  and work–life balance. Runs entirely on-device — private and instant.
+- **Installable PWA** — add Career Explorer to your home screen with its own icon. Works offline for
+  pages you've already visited, with a web app manifest, service worker and app shortcuts.
 - **Mobile-first & accessible** — responsive layouts, large touch targets, keyboard navigation and
   reduced-motion support.
 
@@ -54,22 +65,30 @@ This is a standard Next.js app. Push to GitHub and import the repo into
 ## 🗂 Project Structure
 
 ```
-app/                     Routes (landing, explore, careers, career/[slug], compare, assistant)
+app/                     Routes (landing, aptitude, explore, careers, career/[slug], compare, assistant, offline)
+  manifest.ts            PWA web app manifest
+  icon.png               Favicon + PWA icon
 components/
-  landing/               Landing-page sections
+  aptitude/              Career aptitude test flow (intro → quiz → results)
+  landing/               Landing-page sections (incl. aptitude teaser)
   universe/              Interactive Career Universe graph
   career/                Career-page building blocks (roadmap, FAQ, compare)
   compare/               Comparison view
   assistant/             AI assistant chat
   search/                Command-palette search
+  pwa/                   Service-worker registration
   ui/                    Shared primitives (cards, charts, reveal animations)
   layout/                Navbar & footer
 lib/
   careers/               Career dataset, grouped by theme + helpers
+  aptitude.ts            Aptitude questions + on-device scoring engine
   fields.ts              The 17 fields and their relationships
   search.ts              Search + on-device recommendation engine
   universe.ts            Layout maths for the universe graph
   types.ts               Domain types
+public/
+  sw.js                  Service worker (offline-friendly)
+  icons/                 PWA icons (any + maskable)
 ```
 
 ## 📊 About the Data

@@ -69,6 +69,8 @@ export function searchCareers(query: string, limit = 8): Career[] {
 export interface Recommendation {
   career: Career;
   score: number;
+  /** 0–100 relevance score for display. */
+  match: number;
   reasons: string[];
 }
 
@@ -77,30 +79,59 @@ const INTEREST_KEYWORDS: Record<string, string[]> = {
   coding: ["coding", "code", "programming", "software", "developer", "computers"],
   ai: ["ai", "artificial intelligence", "machine learning", "ml", "robots ai"],
   space: ["space", "rockets", "astronomy", "stars", "universe", "planets", "cosmos"],
-  biology: ["biology", "bio", "living things", "medicine", "body", "genes"],
-  "helping people": ["help people", "helping", "care", "serve", "social", "impact"],
+  biology: ["biology", "bio", "living things", "body", "genes", "cells"],
+  chemistry: ["chemistry", "chemicals", "reactions", "molecules"],
+  healthcare: ["medicine", "healthcare", "health", "doctor", "hospital", "patients", "nursing"],
+  "helping people": ["help people", "helping", "serve", "social", "impact", "support"],
+  care: ["caring", "care for", "look after", "compassion", "nurture"],
   "problem solving": ["problem solving", "puzzles", "solve", "logic", "challenges"],
   design: ["design", "designing", "ux", "ui", "aesthetic", "visual"],
-  art: ["art", "drawing", "painting", "creative", "creativity", "aesthetic"],
-  business: ["business", "startup", "company", "entrepreneur", "money", "management"],
-  money: ["money", "finance", "rich", "high paying", "high-paying", "salary", "wealth"],
-  storytelling: ["story", "stories", "storytelling", "writing", "film", "movies"],
-  sports: ["sports", "athlete", "fitness", "games physical", "football", "cricket"],
-  "human behaviour": ["psychology", "mind", "behaviour", "behavior", "emotions", "people"],
-  justice: ["law", "justice", "legal", "rights", "debate", "argue"],
-  "public service": ["government", "public service", "ias", "ips", "administration", "policy"],
+  art: ["art", "drawing", "painting", "sketch", "illustration"],
+  creativity: ["creative", "creativity", "imagination", "original"],
+  business: ["business", "startup", "company", "entrepreneur", "management", "commerce"],
+  commerce: ["commerce", "commercial", "trade", "accounts", "accounting", "accountancy"],
+  money: ["money", "finance", "financial", "rich", "high paying", "high-paying", "salary", "wealth", "banking"],
+  markets: ["markets", "stock", "stocks", "shares", "trading", "investing", "investment"],
+  economics: ["economics", "economy", "inflation", "gdp", "macro", "microeconomics"],
+  strategy: ["strategy", "strategic", "planning ahead", "consulting"],
+  leadership: ["leadership", "lead", "leader", "manage people", "in charge"],
+  planning: ["planning", "organise", "organize", "organised", "coordinate", "logistics"],
+  logistics: ["logistics", "supply chain", "operations", "shipping", "warehouse"],
+  risk: ["risk", "risky", "bold", "gamble", "high stakes"],
+  communication: ["communication", "talking", "speaking", "presenting", "convince", "persuade"],
+  storytelling: ["story", "stories", "storytelling", "writing", "film", "movies", "media"],
+  hospitality: ["hospitality", "hotels", "hotel", "guests", "hosting", "events"],
+  travel: ["travel", "travelling", "tourism", "explore places"],
+  sports: ["sports", "athlete", "fitness", "football", "cricket", "gym"],
+  fitness: ["fitness", "nutrition", "diet", "healthy", "wellness"],
+  "human behaviour": ["psychology", "mind", "behaviour", "behavior", "emotions"],
+  justice: ["justice", "legal", "rights", "debate", "argue", "argument"],
+  law: ["law", "lawyer", "advocate", "court", "constitution", "compliance"],
+  governance: ["governance", "corporate law", "company law", "regulation", "policy"],
+  "public service": ["public service", "ias", "ips", "administration", "civil service", "government job"],
+  "current affairs": ["current affairs", "news", "politics", "elections"],
   environment: ["environment", "climate", "nature", "planet", "sustainability", "green"],
+  investigation: ["investigation", "forensic", "detective", "evidence", "crime"],
   games: ["games", "gaming", "video games", "game"],
   technology: ["technology", "tech", "gadgets", "innovation"],
   teaching: ["teaching", "teach", "mentor", "educate", "education"],
-  "building things": ["build", "building", "make things", "create", "hands-on", "engineering"],
-  data: ["data", "statistics", "analytics", "insights"],
+  "building things": ["build", "building", "make things", "hands-on", "engineering", "construct"],
+  data: ["data", "statistics", "analytics", "insights", "spreadsheets"],
+  research: ["research", "discover", "experiments", "lab", "scientist"],
   physics: ["physics", "forces", "mechanics"],
 };
 
+/** Detects when a student names a preferred stream, boosting that stream. */
+const STREAM_KEYWORDS: { stream: Career["recommendedStream"]; words: string[] }[] = [
+  { stream: "Commerce", words: ["commerce", "commerce stream", "business studies", "accountancy"] },
+  { stream: "Science (PCM)", words: ["pcm", "physics chemistry maths", "engineering stream"] },
+  { stream: "Science (PCB)", words: ["pcb", "biology stream", "medical stream", "neet"] },
+  { stream: "Humanities", words: ["humanities", "arts stream", "history", "political science"] },
+];
+
 const DISLIKE_MARKERS = ["dislike", "don't like", "dont like", "hate", "not into", "avoid", "no ", "without"];
 
-function extractInterests(message: string): { likes: Set<string>; dislikes: Set<string> } {
+export function extractInterests(message: string): { likes: Set<string>; dislikes: Set<string> } {
   const text = ` ${message.toLowerCase()} `;
   const likes = new Set<string>();
   const dislikes = new Set<string>();
@@ -121,12 +152,17 @@ function extractInterests(message: string): { likes: Set<string>; dislikes: Set<
 }
 
 export function recommendCareers(message: string, limit = 4): Recommendation[] {
+  const text = message.toLowerCase();
   const { likes, dislikes } = extractInterests(message);
-  const wantsHighPay = /high[- ]?pay|well[- ]?paid|lot of money|rich|highest salary/.test(
-    message.toLowerCase(),
+  const wantsHighPay = /high[- ]?pay|well[- ]?paid|lot of money|rich|highest salary|earn a lot/.test(text);
+  const wantsRemote = /remote|work from home|from anywhere/.test(text);
+  const wantsCreative = /creative|creativity|artistic/.test(text);
+  const wantsStable = /stable|secure|stability|safe job|government job|steady/.test(text);
+  const wantsBalance = /work[- ]?life|balance|free time|not too stressful|relaxed/.test(text);
+
+  const preferredStreams = new Set(
+    STREAM_KEYWORDS.filter((s) => s.words.some((w) => text.includes(w))).map((s) => s.stream),
   );
-  const wantsRemote = /remote|work from home|from anywhere/.test(message.toLowerCase());
-  const wantsCreative = /creative|creativity|artistic/.test(message.toLowerCase());
 
   const recs = CAREERS.map((c) => {
     const reasons: string[] = [];
@@ -139,11 +175,13 @@ export function recommendCareers(message: string, limit = 4): Recommendation[] {
       }
     }
     for (const dislike of dislikes) {
-      if (c.interests.includes(dislike)) {
-        score -= 12;
-      }
+      if (c.interests.includes(dislike)) score -= 12;
     }
-    if (wantsHighPay && c.salary.senior.max >= 90) {
+    if (preferredStreams.has(c.recommendedStream)) {
+      score += 7;
+      reasons.push(`fits the ${c.recommendedStream} stream`);
+    }
+    if (wantsHighPay && c.salary.senior.max >= 80) {
       score += 6;
       reasons.push("strong earning potential");
     }
@@ -154,6 +192,14 @@ export function recommendCareers(message: string, limit = 4): Recommendation[] {
     if (wantsCreative && c.categories.includes("Creative")) {
       score += 5;
       reasons.push("creative work");
+    }
+    if (wantsStable && (c.demand === "Steady" || c.demand === "High") && c.workLifeBalance >= 3) {
+      score += 4;
+      reasons.push("stable and secure");
+    }
+    if (wantsBalance && c.workLifeBalance >= 4) {
+      score += 4;
+      reasons.push("good work-life balance");
     }
 
     // Small nudge for high-demand careers when relevance is otherwise tied.
@@ -171,9 +217,15 @@ export function recommendCareers(message: string, limit = 4): Recommendation[] {
       .map((career) => ({
         career,
         score: 0,
+        match: 0,
         reasons: ["a popular, future-proof path worth exploring"],
       }));
   }
 
-  return filtered.slice(0, limit);
+  const top = filtered.slice(0, limit);
+  const maxScore = Math.max(1, top[0].score);
+  return top.map((r) => ({
+    ...r,
+    match: Math.round(55 + (r.score / maxScore) * 44), // 55–99 for matched careers
+  }));
 }

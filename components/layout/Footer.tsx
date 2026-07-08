@@ -23,6 +23,11 @@ export function Footer() {
             <h4 className="text-sm font-semibold text-ink">Explore</h4>
             <ul className="mt-4 space-y-2.5 text-sm text-ink-soft">
               <li>
+                <Link href="/aptitude" className="transition hover:text-ink">
+                  Aptitude Test
+                </Link>
+              </li>
+              <li>
                 <Link href="/explore" className="transition hover:text-ink">
                   Career Universe
                 </Link>
