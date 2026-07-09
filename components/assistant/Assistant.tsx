@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { recommendCareers, extractInterests, type Recommendation } from "@/lib/search";
+import { recommendCareers, extractInterests, findCareersByName, type Recommendation } from "@/lib/search";
 import { getField } from "@/lib/fields";
-import { salaryRange } from "@/lib/utils";
+import { salaryRange, difficultyLabel, balanceLabel, DEMAND_META } from "@/lib/utils";
+import type { Career } from "@/lib/types";
 
 interface Message {
   id: number;
   role: "user" | "assistant";
   text: string;
   recs?: Recommendation[];
+  compare?: Career[];
 }
 
 const PROMPTS = [
@@ -32,7 +34,7 @@ export function Assistant() {
     {
       id: 0,
       role: "assistant",
-      text: "Hi! I'm your Career Guide 🧭 Tell me what you enjoy — subjects, activities, dreams, or the kind of life you want — and I'll suggest careers that fit you and explain why. From commerce and finance to science and the arts, I've got you covered. Try a prompt below, or just type freely.",
+      text: "Hi! I'm your Career Guide 🧭 Tell me what you enjoy — subjects, activities, dreams, or the kind of life you want — and I'll suggest careers that fit you and explain why. From commerce and finance to science and the arts, I've got you covered. You can also ask me to compare two careers or explain one. Try a prompt below, or just type freely.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -52,9 +54,8 @@ export function Assistant() {
     setThinking(true);
 
     setTimeout(() => {
-      const recs = recommendCareers(text, 4);
-      const intro = buildIntro(text, recs);
-      setMessages((m) => [...m, { id: idc++, role: "assistant", text: intro, recs }]);
+      const reply = respond(text);
+      setMessages((m) => [...m, { id: idc++, role: "assistant", ...reply }]);
       setThinking(false);
     }, 650);
   };
@@ -107,7 +108,7 @@ export function Assistant() {
       )}
       {conversationStarted && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-6">
-          {["Show high-paying options", "I prefer commerce", "Something more stable", "Something creative"].map(
+          {["Compare Doctor and Lawyer", "Tell me about Actuary", "Something high-paying", "Something creative"].map(
             (p) => (
               <button
                 key={p}
@@ -161,6 +162,37 @@ function humanList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+type Reply = { text: string; recs?: Recommendation[]; compare?: Career[] };
+
+/** Routes a message to the right intent: compare, detail, or recommend. */
+function respond(text: string): Reply {
+  const lower = text.toLowerCase();
+  const named = findCareersByName(text, 3);
+  const wantsCompare = /\b(compare|versus|vs|differ|difference|better)\b/.test(lower);
+  const wantsDetail = /\b(tell me|about|what is|whats|explain|details?|snapshot|overview)\b/.test(lower);
+
+  if (named.length >= 2 && (wantsCompare || / or /.test(` ${lower} `))) {
+    const picks = named.slice(0, 3);
+    return {
+      text: `Here's how ${humanList(picks.map((c) => c.title))} stack up side by side:`,
+      compare: picks,
+    };
+  }
+  if (named.length >= 1 && (wantsDetail || tokenCount(text) <= 3)) {
+    return {
+      text: `Here's a quick snapshot of ${named[0].title}. Tap it for the full roadmap, colleges and exams:`,
+      compare: [named[0]],
+    };
+  }
+
+  const recs = recommendCareers(text, 4);
+  return { text: buildIntro(text, recs), recs };
+}
+
+function tokenCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
 function buildIntro(message: string, recs: Recommendation[]): string {
   if (recs.length === 0) return "Here are some paths worth exploring:";
   if (recs[0].score === 0)
@@ -193,6 +225,23 @@ function MessageBubble({ message }: { message: Message }) {
         >
           {message.text}
         </div>
+
+        {message.compare && message.compare.length > 0 && (
+          <div
+            className={`mt-3 grid gap-2 ${message.compare.length > 1 ? "sm:grid-cols-2" : ""}`}
+          >
+            {message.compare.map((c, i) => (
+              <motion.div
+                key={c.slug}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 + i * 0.1 }}
+              >
+                <CompareCard career={c} />
+              </motion.div>
+            ))}
+          </div>
+        )}
 
         {message.recs && message.recs.length > 0 && (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -245,6 +294,48 @@ function MessageBubble({ message }: { message: Message }) {
         )}
       </div>
     </motion.div>
+  );
+}
+
+function CompareCard({ career }: { career: Career }) {
+  const field = getField(career.field);
+  const demand = DEMAND_META[career.demand];
+  const rows: { label: string; value: string; color?: string }[] = [
+    { label: "Salary (mid)", value: salaryRange(career.salary.mid.min, career.salary.mid.max) },
+    { label: "Demand", value: career.demand, color: demand.color },
+    { label: "Difficulty", value: difficultyLabel(career.difficulty) },
+    { label: "Balance", value: balanceLabel(career.workLifeBalance) },
+    { label: "Stream", value: career.recommendedStream },
+    { label: "Study", value: `${career.yearsOfStudy} yr${career.yearsOfStudy === 1 ? "" : "s"}` },
+  ];
+  return (
+    <Link href={`/career/${career.slug}`} className="card group block h-full p-4">
+      <div className="flex items-center gap-2">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
+          style={{ background: `${field.accent}22` }}
+        >
+          {field.icon}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-ink">{career.title}</p>
+          <p className="truncate text-xs text-ink-faint">{field.name}</p>
+        </div>
+      </div>
+      <dl className="mt-3 space-y-1.5">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center justify-between gap-3 text-xs">
+            <dt className="text-ink-faint">{r.label}</dt>
+            <dd className="font-medium text-ink" style={r.color ? { color: r.color } : undefined}>
+              {r.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-accent-cyan">
+        View full path →
+      </span>
+    </Link>
   );
 }
 

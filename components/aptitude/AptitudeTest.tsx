@@ -15,6 +15,8 @@ import { salaryRange, DEMAND_META, cn } from "@/lib/utils";
 
 type Phase = "intro" | "quiz" | "results";
 
+const STORAGE_KEY = "ce-aptitude-answers";
+
 export function AptitudeTest() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [step, setStep] = useState(0);
@@ -24,8 +26,25 @@ export function AptitudeTest() {
   // advances (which would skip a question or overrun the end).
   const [locked, setLocked] = useState(false);
 
+  // A previously completed test, restored from the device for quick revisits.
+  const [savedAnswers, setSavedAnswers] = useState<Answers | null>(null);
+
   // Unlock whenever we land on a new question.
   useEffect(() => setLocked(false), [step]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.answers && Object.keys(parsed.answers).length > 0) {
+          setSavedAnswers(parsed.answers as Answers);
+        }
+      }
+    } catch {
+      /* ignore unavailable / corrupt storage */
+    }
+  }, []);
 
   const question = QUESTIONS[step];
   const progress = phase === "results" ? 100 : (step / TOTAL_QUESTIONS) * 100;
@@ -62,6 +81,20 @@ export function AptitudeTest() {
   const finish = (current: Answers) => {
     setResult(scoreAptitude(current));
     setPhase("results");
+    setSavedAnswers(current);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ answers: current, at: Date.now() }));
+    } catch {
+      /* ignore unavailable storage */
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const viewSaved = () => {
+    if (!savedAnswers) return;
+    setAnswers(savedAnswers);
+    setResult(scoreAptitude(savedAnswers));
+    setPhase("results");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -75,7 +108,7 @@ export function AptitudeTest() {
   const answeredCount = Object.values(answers).filter((a) => a.length > 0).length;
 
   if (phase === "intro") {
-    return <Intro onStart={() => setPhase("quiz")} />;
+    return <Intro onStart={() => setPhase("quiz")} hasSaved={!!savedAnswers} onViewSaved={viewSaved} />;
   }
 
   if (phase === "results" && result) {
@@ -185,7 +218,15 @@ export function AptitudeTest() {
   );
 }
 
-function Intro({ onStart }: { onStart: () => void }) {
+function Intro({
+  onStart,
+  hasSaved,
+  onViewSaved,
+}: {
+  onStart: () => void;
+  hasSaved: boolean;
+  onViewSaved: () => void;
+}) {
   const features = [
     { icon: "🧭", title: "15 quick questions", text: "Takes about 3 minutes — no sign-up." },
     { icon: "🧠", title: "Six work-style traits", text: "Discover your unique strengths profile." },
@@ -222,9 +263,20 @@ function Intro({ onStart }: { onStart: () => void }) {
         ))}
       </div>
 
-      <button data-testid="apt-start" onClick={onStart} className="btn btn-primary mt-8 px-8 py-3.5 text-base">
-        Start the test →
-      </button>
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <button data-testid="apt-start" onClick={onStart} className="btn btn-primary px-8 py-3.5 text-base">
+          {hasSaved ? "Retake the test →" : "Start the test →"}
+        </button>
+        {hasSaved && (
+          <button
+            data-testid="apt-view-saved"
+            onClick={onViewSaved}
+            className="text-sm font-medium text-accent-cyan underline-offset-4 transition hover:underline"
+          >
+            View your last results
+          </button>
+        )}
+      </div>
     </motion.div>
   );
 }
