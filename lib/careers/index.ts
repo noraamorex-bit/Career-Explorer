@@ -4,6 +4,7 @@ import { SCIENCE_CAREERS } from "./science";
 import { SCIENCE2_CAREERS } from "./science2";
 import { BUSINESS_CAREERS } from "./business";
 import { COMMERCE_CAREERS } from "./commerce";
+import { HUMANITIES_CAREERS } from "./humanities";
 import { CREATIVE_CAREERS } from "./creative";
 import { MODERN_CAREERS } from "./modern";
 
@@ -13,6 +14,7 @@ export const CAREERS: Career[] = [
   ...SCIENCE2_CAREERS,
   ...BUSINESS_CAREERS,
   ...COMMERCE_CAREERS,
+  ...HUMANITIES_CAREERS,
   ...CREATIVE_CAREERS,
   ...MODERN_CAREERS,
 ].sort((a, b) => a.title.localeCompare(b.title));

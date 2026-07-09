@@ -9,6 +9,48 @@ function tokenize(text: string): string[] {
     .filter((t) => t.length > 1);
 }
 
+/** Normalised core of a career title, e.g. "Doctor (Physician)" → "doctor". */
+function coreName(c: Career): string {
+  return c.title
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Finds careers explicitly named in a free-text message, in the order they
+ * appear. Used by the assistant to answer "tell me about X" and "compare X and
+ * Y" without any external API. Matching favours whole, distinctive names to
+ * avoid false positives.
+ */
+export function findCareersByName(message: string, limit = 3): Career[] {
+  const text = ` ${message.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ")} `;
+  const hits: { career: Career; at: number }[] = [];
+
+  for (const c of CAREERS) {
+    const core = coreName(c);
+    const slugWords = c.slug.replace(/-/g, " ");
+    const candidates = new Set<string>([core, slugWords]);
+    const first = core.split(" ")[0];
+    // A distinctive leading word (e.g. "journalist", "actuary") is enough.
+    if (first.length >= 5) candidates.add(first);
+
+    let at = -1;
+    for (const cand of candidates) {
+      const idx = text.indexOf(` ${cand} `);
+      if (idx >= 0 && (at === -1 || idx < at)) at = idx;
+    }
+    if (at >= 0) hits.push({ career: c, at });
+  }
+
+  return hits
+    .sort((a, b) => a.at - b.at)
+    .slice(0, limit)
+    .map((h) => h.career);
+}
+
 /** Field weight per career, cached for speed. */
 function haystack(c: Career): string {
   return [

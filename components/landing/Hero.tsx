@@ -115,7 +115,7 @@ export function Hero() {
         >
           <Stat value="17" label="Career fields" />
           <span className="hidden h-4 w-px bg-white/10 sm:block" />
-          <Stat value="40+" label="Detailed careers" />
+          <Stat value="45+" label="Detailed careers" />
           <span className="hidden h-4 w-px bg-white/10 sm:block" />
           <Stat value="G6–12" label="Roadmaps" />
         </motion.div>
